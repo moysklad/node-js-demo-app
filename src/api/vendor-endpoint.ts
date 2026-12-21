@@ -7,10 +7,11 @@ import { getStringRouteParam } from "../lib/http/http-values";
 import { logMessage } from "../lib/observability/logger";
 import { authTokenIsValid } from "../lib/integrations/vendor-api";
 import {
-  processDocumentButtonClick,
+  processButtonClick,
   processListButtonClick,
   type ButtonUser,
-  type DocumentButtonName,
+  startAsyncButton,
+  type ButtonName,
   type ListButtonObject
 } from "./button";
 
@@ -28,7 +29,7 @@ type VendorCallbackBody = {
   appUid?: string;
   cause?: string;
   access?: Array<{ access_token?: string }>;
-  buttonName?: DocumentButtonName;
+  buttonName?: ButtonName;
   extensionPoint?: string;
   objectId?: string;
   selected?: ListButtonObject[];
@@ -120,8 +121,12 @@ export function createVendorEndpointRouter(): Router {
     const body = getVendorCallbackBody(req);
     const extensionPoint = body.extensionPoint ?? "";
 
-    if (body.buttonName && body.objectId) {
-      res.json(processDocumentButtonClick(body.buttonName, extensionPoint, body.objectId, body.user));
+    // [feature:global-buttons] глобальный клик без документа и выделения.
+    const isGlobal = extensionPoint === "global.application.menu";
+    if (isGlobal && body.buttonName === "global-async") {
+      res.json(startAsyncButton(getVendorRouteContext(req).appId));
+    } else if (body.buttonName && (isGlobal || body.objectId)) {
+      res.json(processButtonClick(body.buttonName, extensionPoint, body.objectId, body.user));
     } else if (body.selected && body.buttonName === "show-notification") {
       res.json(processListButtonClick(body.buttonName, extensionPoint, body.selected));
     } else {

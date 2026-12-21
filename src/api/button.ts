@@ -1,8 +1,12 @@
+import { randomUUID } from "node:crypto";
+import { vendorApi } from "../lib/integrations/vendor-api";
+import { logMessage } from "../lib/observability/logger";
+
 export const documentButtonNames = ["show-notification", "navigate-to", "show-popup"] as const;
 export const listButtonNames = ["show-notification"] as const;
-export const allButtonNames = [...documentButtonNames] as const;
+export const allButtonNames = [...documentButtonNames, "global-async"] as const;
 
-export type DocumentButtonName = (typeof documentButtonNames)[number];
+export type ButtonName = (typeof allButtonNames)[number];
 export type ListButtonName = (typeof listButtonNames)[number];
 
 export type ButtonUser = {
@@ -38,28 +42,24 @@ export type ButtonActionResponse =
       };
     };
 
-export function processDocumentButtonClick(
-  buttonName: DocumentButtonName,
+export function processButtonClick(
+  buttonName: ButtonName,
   extensionPoint: string,
-  objectId: string,
+  objectId?: string,
   user?: ButtonUser
 ): ButtonActionResponse {
+  // [feature:global-buttons] Одни и те же кнопки доступны в документе и глобальном меню.
+  const isGlobal = extensionPoint === "global.application.menu";
   if (buttonName === "show-notification") {
-    return {
-      action: "showNotification",
-      params: {
-        text: `Кнопка нажата в '${extensionPoint}' для объекта с ИД '${objectId}' пользователем с ролью ${user?.role ?? ""}`
-      }
-    };
+    const text = isGlobal
+      ? "Кнопка нажата в глобальном меню решений"
+      : `Кнопка нажата в '${extensionPoint}' для объекта с ИД '${objectId}' пользователем с ролью ${user?.role ?? ""}`;
+    return { action: "showNotification", params: { text } };
   }
 
   if (buttonName === "navigate-to") {
-    return {
-      action: "navigateTo",
-      params: {
-        url: "https://api.whatsapp.com/send/?phone=%2B79127775533"
-      }
-    };
+    const url = isGlobal ? "https://www.moysklad.ru/" : "https://api.whatsapp.com/send/?phone=%2B79127775533";
+    return { action: "navigateTo", params: { url } };
   }
 
   if (buttonName === "show-popup") {
@@ -91,5 +91,28 @@ export function processListButtonClick(
     params: {
       text: `Кнопка нажата в '${extensionPoint}' для объектов ${items}`
     }
+  };
+}
+
+// [feature:global-buttons] Фоновая операция из глобального меню решений.
+export function startAsyncButton(appId: string) {
+  const processId = randomUUID();
+  setTimeout(async () => {
+    try {
+      const result = await vendorApi().completeButtonProcess(
+        appId, processId, "Фоновая операция из глобального меню решений завершена"
+      );
+      if (result.failure) {
+        logMessage("ERROR", "Global button completion failed", { processId, status: result.failure.status });
+      }
+    } catch (error) {
+      logMessage("ERROR", "Global button job failed", { processId, errorType: error instanceof Error ? error.name : "unknown" });
+    }
+  }, 15_000).unref();
+
+  return {
+    action: "showNotification",
+    params: { text: "Фоновая операция запущена", asyncProcessId: processId },
+    async: true
   };
 }

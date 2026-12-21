@@ -2,7 +2,7 @@ import crypto from "node:crypto";
 import jwt from "jsonwebtoken";
 import type { IncomingHttpHeaders } from "node:http";
 import { config } from "../config/config";
-import { makeHttpRequest, makeHttpRequestDetailed } from "../http/http-client";
+import { makeHttpRequest, makeHttpRequestDetailed, type HttpResult } from "../http/http-client";
 import { logMessage } from "../observability/logger";
 import { JwtReplay } from "../security/jwt-replay-repository";
 import type {
@@ -131,6 +131,17 @@ function normalizeUserContext(value: unknown): VendorApiUserContext | null {
 }
 
 export class VendorApi {
+  // [feature:global-buttons] завершение фоновой операции.
+  async completeButtonProcess(appId: string, processId: string, text: string): Promise<HttpResult<Record<string, never>>> {
+    return makeHttpRequestDetailed(
+      "POST",
+      `${config.moyskladVendorApiEndpointUrl}/apps/${encodeURIComponent(appId)}/button/complete`,
+      buildVendorApiJwt(),
+      { asyncProcessId: processId, notification: { text } },
+      { serviceName: "vendor-api", retryable: false, logBody: false, allowEmptySuccessResponse: true }
+    );
+  }
+
   async exchangeUserContext(token: string): Promise<UserContextExchangeResult> {
     const result = await makeHttpRequestDetailed<VendorApiUserContext>(
       "POST",

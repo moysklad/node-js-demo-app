@@ -6,20 +6,27 @@ import { LogPanel } from "../../ui/LogPanel";
 import { useLog } from "../../ui/log";
 import { sdk } from "../../ui/sdk";
 import { ClosePopupSection, DialogSection, GoodFolderSection, NavigationSection } from "../../ui/sdk-actions";
+import type { createOpenPopupLog } from "./open-popup-log";
+
+type Props = { openPopupLog: ReturnType<typeof createOpenPopupLog> };
 
 /** Попап, который МойСклад открывает по showPopup() из виджета или iframe. Серверных данных у него нет. */
-export function PopupPage() {
+export function PopupPage({ openPopupLog }: Props) {
   const { entries, log } = useLog();
   const [tab, setTab] = useState<TabSelectedValue>("good-folder");
 
   useEffect(() => {
     log("SDK initialized", { debug: true });
-    const unsubscribe = (["Open", "OpenPopup", "Change", "Save"] as const).map((name) =>
+    const disconnectOpenPopupLog = openPopupLog.connect(log);
+    const unsubscribe = (["Open", "Change", "Save"] as const).map((name) =>
       sdk.on(name, (message) => log(`Event: ${name}`, message))
     );
 
-    return () => unsubscribe.forEach((off) => off());
-  }, [log]);
+    return () => {
+      disconnectOpenPopupLog();
+      unsubscribe.forEach((off) => off());
+    };
+  }, [log, openPopupLog]);
 
   return (
     <main className="page">
