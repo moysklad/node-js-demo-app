@@ -45,3 +45,17 @@ test("дескриптор объявляет те же действия в сц
     assert.ok(scenario.includes(`<action name="${name}" title="${title}"/>`), name);
   }
 });
+
+test("три кнопки доступны в заказе и глобальном меню, фоновая операция только в меню", () => {
+  const buttons = [...buildDescriptorXml().matchAll(/<button name="([^"]+)"[^>]*>([\s\S]*?)<\/button>/g)];
+  assert.equal(buttons.length, 4);
+  const locations = Object.fromEntries(buttons.map(([, name, body]) => [
+    name, [...body.matchAll(/<([a-z.]+)\/>/g)].map((match) => match[1])
+  ]));
+  assert.deepEqual(locations, {
+    "show-notification": ["document.customerorder.edit", "document.customerorder.list", "global.application.menu"],
+    "navigate-to": ["document.customerorder.edit", "global.application.menu"],
+    "show-popup": ["document.customerorder.edit", "global.application.menu"],
+    "global-async": ["global.application.menu"]
+  });
+});

@@ -3,6 +3,7 @@ import { config } from "../lib/config/config";
 import { SCENARIO_ACTIONS } from "../scenario/domain/scenario-event";
 
 export function buildDescriptorXml(vendorEndpointUrl = `${config.appBaseUrl}/vendor-endpoint`): string {
+  // [feature:global-buttons] объявления глобальных кнопок ниже.
   const scenarioActions = Object.entries(SCENARIO_ACTIONS)
     .map(([name, title]) => `        <action name="${escapeXml(name)}" title="${escapeXml(title)}"/>`)
     .join("\n");
@@ -94,16 +95,24 @@ export function buildDescriptorXml(vendorEndpointUrl = `${config.appBaseUrl}/ven
             <locations>
                 <document.customerorder.edit/>
                 <document.customerorder.list/>
+                <global.application.menu/>
             </locations>
         </button>
         <button name="navigate-to" title="Открыть ссылку">
             <locations>
                 <document.customerorder.edit/>
+                <global.application.menu/>
             </locations>
         </button>
         <button name="show-popup" title="Открыть popup">
             <locations>
                 <document.customerorder.edit/>
+                <global.application.menu/>
+            </locations>
+        </button>
+        <button name="global-async" title="Запустить фоновую операцию">
+            <locations>
+                <global.application.menu/>
             </locations>
         </button>
     </buttons>
